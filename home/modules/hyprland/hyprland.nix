@@ -287,14 +287,16 @@ in
           size = "1024 576";
           center = true;
         }
-        # Émulateur Android : flottant et centré — sinon la fenêtre s'ouvre
-        # hors écran (position X négative, au-delà des moniteurs).
+        # Chromium : plein écran fenêtré. Quand une page demande le plein
+        # écran (vidéo YouTube, touche F…), seul l'état annoncé à Chromium
+        # change : il masque onglets et barre d'adresse, mais la fenêtre
+        # garde sa taille et sa place dans le tiling. SUPER+F (dispatcher
+        # fullscreen) agrandit toujours la fenêtre à tout l'écran.
         {
           match = {
-            class = "^(Emulator)$";
+            class = "^(chromium-browser)$";
           };
-          float = true;
-          center = true;
+          sync_fullscreen = false;
         }
         # Recopie d'écran du téléphone (scrcpy) : flottante, à la taille que
         # scrcpy calcule d'après le ratio du téléphone. Le wrapper Nix donne

@@ -80,11 +80,23 @@ let
     "text/tab-separated-values"
   ];
 
+  # Les livres dans Foliate : il retient la page où l'on s'est arrêté
+  # (~/.local/share/com.github.johnfactotum.Foliate/).
+  books = [
+    "application/epub+zip"
+    "application/x-mobipocket-ebook"
+    "application/vnd.amazon.mobi8-ebook"
+    "application/x-fictionbook+xml"
+    "application/x-zip-compressed-fb2"
+    "application/vnd.comicbook+zip"
+  ];
+
   to = app: types: lib.genAttrs types (_: [ app ]);
 in
 {
   home.packages = [
     pkgs.imv
+    pkgs.foliate
     # Les outils des aperçus de l'Explorer de karenine (anna/src/previews.rs),
     # aussi à la main : ffmpeg/ffprobe (images de vidéo, pochettes, waveforms),
     # pdftoppm (première page d'un PDF). anna embarque les siens ; f3d,
@@ -117,5 +129,6 @@ in
     to "imv.desktop" images
     // to "mpv-audio.desktop" audio
     // to "mpv.desktop" video
-    // to "dev.zed.Zed.desktop" text;
+    // to "dev.zed.Zed.desktop" text
+    // to "com.github.johnfactotum.Foliate.desktop" books;
 }

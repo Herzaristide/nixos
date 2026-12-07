@@ -48,6 +48,9 @@ in
   xdg.configFile."accent/templates/konsole.colorscheme.tmpl".source =
     "${templates}/konsole.colorscheme.tmpl";
   xdg.configFile."accent/templates/zed-theme.json.tmpl".source = "${templates}/zed-theme.json.tmpl";
+  # Foliate's reading theme « Karenine » (page, text, links).
+  xdg.configFile."accent/templates/foliate-theme.json.tmpl".source =
+    "${templates}/foliate-theme.json.tmpl";
 
   # quickCss.css for Vesktop is written directly by anna (see templates.rs).
   # We don't declare it here because @import url("file://…") is dropped by

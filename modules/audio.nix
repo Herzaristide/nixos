@@ -149,6 +149,20 @@ in
           "bluetooth.autoswitch-to-headset-profile" = false;
         };
       };
+      # Le profil UCM « HiFi » du pilote SOF (audio Intel de bernanos et
+      # exupery) crée une sortie par voie d'affichage de l'iGPU (HDMI1-3),
+      # branchée ou non : trois « 500 Series … HDMI / DisplayPort » muettes
+      # dans les listes de sorties (karenine). L'écran externe de bernanos
+      # est sur la NVIDIA (`…hdmi-stereo`, non concernée). Un écran branché
+      # sur un port câblé à l'Intel n'aurait plus de son.
+      "52-hide-sof-hdmi" = {
+        "monitor.alsa.rules" = [
+          {
+            matches = [ { "node.name" = "~alsa_output\\..*\\.HiFi__HDMI[0-9]+__sink"; } ];
+            actions.update-props."node.disabled" = true;
+          }
+        ];
+      };
       # Allow Chrome/BandLab PWA to access microphone and audio.
       # "rwx" (read/write/execute), not "all" (= "rwxm"): chromium only needs
       # to enumerate nodes and open its own capture/playback streams, never to
