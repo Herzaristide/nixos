@@ -59,7 +59,8 @@
   # 2026-11-25). /etc/hosts n'a pas de joker : chaque sous-domaine est listé.
   # `::` en plus de 0.0.0.0, sinon une résolution IPv6 seule passe par le DNS.
   # Chromium a aussi sa URLBlocklist (home/modules/chromium.nix), qui couvre
-  # tous les sous-domaines. YouTube Music (music.youtube.com) reste permis.
+  # tous les sous-domaines. YouTube Music (music.youtube.com) reste permis,
+  # ainsi que l'API Twitch utilisée par streamlink (voir plus bas).
   networking.hosts =
     let
       blocked = [
@@ -87,8 +88,9 @@
         "id.twitch.tv"
         "passport.twitch.tv"
         "api.twitch.tv"
-        "gql.twitch.tv"
-        "usher.ttvnw.net"
+        # gql.twitch.tv et usher.ttvnw.net débloqués le 2026-12-06 : streamlink
+        # en a besoin pour lire une chaîne (jeton + playlist HLS) dans mpv,
+        # sans le site. Le site twitch.tv reste bloqué.
         "static.twitchcdn.net"
       ];
     in

@@ -44,6 +44,17 @@
     options = "--delete-older-than 7d";
   };
 
+  # nh : surcouche de nixos-rebuild — build affiché par nix-output-monitor
+  # (arbre des dérivations, compteurs, durées), diff des paquets (nvd/dix)
+  # avant activation, sudo seulement pour l'activation. `flake` exporte
+  # NH_FLAKE : `nh os switch` vise /etc/nixos#<hostname> sans argument.
+  # `clean` reste désactivé : le GC est déjà fait par nix.gc ci-dessus, les
+  # deux se marcheraient dessus.
+  programs.nh = {
+    enable = true;
+    flake = "/etc/nixos";
+  };
+
   # nix-ld for running unpatched dynamic executables on NixOS
   programs.nix-ld.enable = true;
   programs.nix-ld.libraries = with pkgs; [

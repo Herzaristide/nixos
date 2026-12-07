@@ -75,9 +75,12 @@
       nr = "nixos-rebuild";
       # Le dépôt vit dans /etc/nixos : le rebuild part du working tree local
       # (modifs non commitées comprises) au lieu du dernier push GitHub.
-      # `nixos-rebuild` déduirait déjà /etc/nixos#(hostname) sans --flake, mais
-      # une abréviation se développe à l'écran — autant qu'elle dise ce qu'elle fait.
-      nrs = "sudo nixos-rebuild switch --flake /etc/nixos#(hostname)";
+      # nh (modules/nixos.nix) : build sous nix-output-monitor, puis diff des
+      # paquets et confirmation (--ask) avant l'activation. Le chemin est
+      # explicite bien que NH_FLAKE le fournisse — une abréviation se développe
+      # à l'écran, autant qu'elle dise ce qu'elle fait. Pas de sudo : nh le
+      # demande lui-même pour la seule activation.
+      nrs = "nh os switch --ask /etc/nixos";
       nfu = "nix flake update";
       nfc = "nix flake check";
     };
