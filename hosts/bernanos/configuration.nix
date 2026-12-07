@@ -25,6 +25,8 @@
     ../../modules/bluetooth.nix
     ../../modules/security.nix
     # ../../modules/android.nix  # test : déplacement vers un devShell par projet
+    ../../modules/waydroid.nix
+    ../../modules/albion.nix
     ../../modules/impermanence.nix
     ../../modules/ollama.nix
     ../../modules/print.nix

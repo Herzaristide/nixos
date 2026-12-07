@@ -1,0 +1,55 @@
+diff -ru a/src/Backends/WaylandBackend.cpp b/src/Backends/WaylandBackend.cpp
+--- a/src/Backends/WaylandBackend.cpp	2026-12-05 18:59:27.739534775 +0100
++++ b/src/Backends/WaylandBackend.cpp	2026-12-05 18:59:27.777296189 +0100
+@@ -147,14 +147,34 @@
+         uint32_t uFractionalScale;
+     };
+ 
+-    inline std::optional<WaylandPlaneState> ClipPlane( const WaylandPlaneState &state )
++    inline std::optional<WaylandPlaneState> ClipPlane( const WaylandPlaneState &inState )
+     {
++        // Clip the left/top edges too (a FILL-scaled plane starts at a negative
++        // offset): move the cut part out of the viewport source.
++        WaylandPlaneState state = inState;
++        if ( state.nDestX < 0 && state.nDstWidth > 0 )
++        {
++            double flCut = state.flSrcWidth * ( -state.nDestX / double( state.nDstWidth ) );
++            state.flSrcX      += flCut;
++            state.flSrcWidth  -= flCut;
++            state.nDstWidth   += state.nDestX;
++            state.nDestX       = 0;
++        }
++        if ( state.nDestY < 0 && state.nDstHeight > 0 )
++        {
++            double flCut = state.flSrcHeight * ( -state.nDestY / double( state.nDstHeight ) );
++            state.flSrcY      += flCut;
++            state.flSrcHeight -= flCut;
++            state.nDstHeight  += state.nDestY;
++            state.nDestY       = 0;
++        }
++
+         int32_t nClippedDstWidth  = std::min<int32_t>( g_nOutputWidth,  state.nDstWidth  + state.nDestX ) - state.nDestX;
+         int32_t nClippedDstHeight = std::min<int32_t>( g_nOutputHeight, state.nDstHeight + state.nDestY ) - state.nDestY;
+ 
+         // A plane that starts past the edge of the output clips away to nothing.
+         // Viewport source and destination sizes must be positive, so present no buffer at all.
+-        if ( nClippedDstWidth <= 0 || nClippedDstHeight <= 0 )
++        if ( nClippedDstWidth <= 0 || nClippedDstHeight <= 0 || state.flSrcWidth <= 0 || state.flSrcHeight <= 0 )
+             return std::nullopt;
+ 
+         double flClippedSrcWidth  = state.flSrcWidth  * ( nClippedDstWidth  / double( state.nDstWidth ) );
+diff -ru a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+--- a/src/steamcompmgr.cpp	2026-12-05 18:59:27.738534763 +0100
++++ b/src/steamcompmgr.cpp	2026-12-05 18:59:27.772535190 +0100
+@@ -1954,7 +1954,10 @@
+ {
+ 	float XOutputRatio = currentOutputWidth / (float)g_nNestedWidth;
+ 	float YOutputRatio = currentOutputHeight / (float)g_nNestedHeight;
+-	float outputScaleRatio = std::min(XOutputRatio, YOutputRatio);
++	// FILL covers the output (cropping the overflow) instead of fitting inside it.
++	float outputScaleRatio = eScaler == GamescopeUpscaleScaler::FILL
++		? std::max(XOutputRatio, YOutputRatio)
++		: std::min(XOutputRatio, YOutputRatio);
+ 
+ 	float XRatio = (float)g_nNestedWidth / sourceWidth;
+ 	float YRatio = (float)g_nNestedHeight / sourceHeight;
