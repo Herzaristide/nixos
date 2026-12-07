@@ -153,11 +153,16 @@
   boot.kernelParams = [
     "nvidia-drm.modeset=1" # Enable mode setting for Wayland
     # "nvidia_drm.fbdev=1" # Enable framebuffer device (crucial for Wayland)
-    "nvidia.NVreg_PreserveVideoMemoryAllocations=1" # Improves resume after sleep
-    # Power optimizations: favor battery life over performance
-    # PowerMizerLevel=0x3 → Adaptive (auto-adjust based on load)
-    # PowerMizerDefault=0x3 → Adaptive on battery
-    "nvidia.NVreg_RegistryDwords=PowerMizerEnable=0x1;PerfLevelSrc=0x3333;PowerMizerLevel=0x3;PowerMizerDefault=0x3;PowerMizerDefaultAC=0x1"
+    # NVreg_PreserveVideoMemoryAllocations=1 : déjà posé par
+    # hardware.nvidia.powerManagement.enable, inutile ici.
+    #
+    # Retiré le 2026-11-28, comme sur bernanos : NVreg_RegistryDwords=
+    # PowerMizerEnable=0x1;PerfLevelSrc=0x3333;PowerMizerLevel=0x3;
+    # PowerMizerDefault=0x3;PowerMizerDefaultAC=0x1. Ces clés non documentées
+    # forcent PowerMizer (secteur/batterie), justement ce que pilotent les
+    # notifications ACPI envoyées au GPU ; sur bernanos le pilote plantait
+    # régulièrement dans rm_acpi_notify (NULL deref, surtout après une veille
+    # S3). Si ça persiste : finegrained = false plus bas.
   ];
   boot.blacklistedKernelModules = [ "nouveau" ];
 

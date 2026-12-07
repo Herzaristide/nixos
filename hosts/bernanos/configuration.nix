@@ -109,11 +109,19 @@
   boot.kernelParams = [
     "nvidia-drm.modeset=1" # Enable mode setting for Wayland
     # "nvidia_drm.fbdev=1" # Enable framebuffer device (crucial for Wayland)
-    "nvidia.NVreg_PreserveVideoMemoryAllocations=1" # Improves resume after sleep
-    # Power optimizations: favor battery life over performance
-    # PowerMizerLevel=0x3 → Adaptive (auto-adjust based on load)
-    # PowerMizerDefault=0x3 → Adaptive on battery
-    "nvidia.NVreg_RegistryDwords=PowerMizerEnable=0x1;PerfLevelSrc=0x3333;PowerMizerLevel=0x3;PowerMizerDefault=0x3;PowerMizerDefaultAC=0x1"
+    # NVreg_PreserveVideoMemoryAllocations=1 : déjà posé par
+    # hardware.nvidia.powerManagement.enable, inutile ici.
+    #
+    # Retiré le 2026-11-28 : NVreg_RegistryDwords=PowerMizerEnable=0x1;
+    # PerfLevelSrc=0x3333;PowerMizerLevel=0x3;PowerMizerDefault=0x3;
+    # PowerMizerDefaultAC=0x1. Ces clés non documentées forcent PowerMizer
+    # (secteur/batterie), justement ce que pilotent les notifications ACPI
+    # envoyées au GPU ; le pilote plantait régulièrement dans rm_acpi_notify
+    # (NULL deref, surtout après une veille S3 : boots du 5, 12, 14, 18, 20
+    # et 28 nov.). Ça a persisté (6 et 7 déc., pilote 620.73.04, sans veille
+    # ni changement secteur) : finegrained = false depuis le 2026-12-07, plus
+    # bas. Si ça revient encore : autre branche du pilote
+    # (nvidiaPackages.production / beta).
   ];
   boot.blacklistedKernelModules = [ "nouveau" ];
 
@@ -149,7 +157,9 @@
       nvidiaSettings = true; # Nvidia settings utility
       powerManagement = {
         enable = true; # Power management
-        finegrained = true; # Fine-grained power control (required for offload mode)
+        # Coupé le 2026-12-07 : le pilote plantait dans rm_acpi_notify (voir
+        # boot.kernelParams). Le GPU reste un peu plus alimenté au repos.
+        finegrained = false;
       };
       modesetting.enable = true; # Required for Wayland
       # package = nvidiaDriverChannel; # Uncomment and define if using custom driver channel
