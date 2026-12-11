@@ -13,20 +13,31 @@
 # `albion-online --install <fichier>`, et choisir ce dossier comme cible.
 #
 # Sur la carte NVIDIA via `nvidia-offload` quand la commande existe (PRIME
-# offload) ; sinon sur le GPU par défaut. Le tout dans gamescope (remis le
-# 2026-12-04) : en fenêtré, le client Unity fixe sa taille (min = max),
-# qu'Hyprland 0.57 refuse de mettre en tiling, règle de fenêtre ou
-# dispatcher compris ; la fenêtre de gamescope, elle, se redimensionne.
+# offload) ; sinon sur le GPU par défaut. Sans gamescope (retiré le
+# 2026-12-10) : en fenêtré, le client Unity déclare une taille fixe
+# (WM_NORMAL_HINTS min = max), qu'Hyprland refuse de mettre en tiling ; une
+# libX11 retouchée (ci-dessous) retire ces limites pour le seul client.
 { pkgs, ... }:
 
 let
-  # gamescope 3.17 n'applique `-S fill` qu'entre la fenêtre du jeu et l'écran
-  # imbriqué ; de l'écran imbriqué à sa fenêtre Wayland, c'est toujours `fit`
-  # (bandes noires). Le patch fait couvrir la fenêtre en mode fill, et rogne
-  # aussi les bords gauche/haut dans le backend Wayland (seuls droite/bas
-  # l'étaient).
-  gamescope = pkgs.gamescope.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ../pkgs/gamescope-fill-crop.patch ];
+  # Le client Unity charge libX11.so.6 par dlopen et appelle
+  # XSetWMNormalHints avec PMinSize = PMaxSize. On retire ces deux drapeaux
+  # quand le processus est le client (game_x64/Albion-Online), pas le lanceur
+  # Qt : Hyprland voit une fenêtre redimensionnable et la range en tiling, et
+  # Unity suit la taille réelle que lui impose le gestionnaire de fenêtres.
+  # Chargée par LD_LIBRARY_PATH, prioritaire sur /usr/lib du FHS.
+  libx11Resizable = pkgs.libx11.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace src/SetNrmHint.c --replace-fail \
+        'PResizeInc|PAspect|PBaseSize|PWinGravity));' \
+        'PResizeInc|PAspect|PBaseSize|PWinGravity));
+          {
+            extern char *program_invocation_name;
+            if (program_invocation_name &&
+                strstr(program_invocation_name, "game_x64/Albion-Online"))
+              data.flags &= ~(PMinSize | PMaxSize);
+          }'
+    '';
   });
 
   fhs = pkgs.buildFHSEnv {
@@ -63,36 +74,11 @@ let
         libxinerama
         libxscrnsaver
       ];
-    runScript = pkgs.writeShellScript "albion-exec" ''exec "$@"'';
+    runScript = pkgs.writeShellScript "albion-exec" ''
+      export LD_LIBRARY_PATH="${libx11Resizable}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      exec "$@"
+    '';
   };
-
-  # Enfant direct de gamescope. Le script `Albion-Online` du jeu lance le
-  # lanceur Qt en arrière-plan (`… &`) et rend la main aussitôt ; gamescope,
-  # qui s'arrête dès que son enfant quitte, emportait le lanceur avec lui.
-  # On attend donc tant qu'un processus dont l'exécutable est dans le dossier
-  # du jeu tourne (lanceur, client Unity, relance après mise à jour).
-  albionUnderGamescope = pkgs.writeShellScript "albion-gamescope-child" ''
-    dir="$1"
-    shift
-    ${fhs}/bin/albion-online-fhs "$dir/Albion-Online" "$@"
-    # Trois relevés vides de suite (~6 s) avant de conclure : le lanceur se
-    # ferme dans la même dizaine de millisecondes où il démarre le client, et
-    # un seul relevé tombait entre les deux (client tué par gamescope).
-    misses=0
-    while [ "$misses" -lt 3 ]; do
-      found=0
-      for p in /proc/[0-9]*; do
-        case "$(readlink "$p/exe" 2>/dev/null)" in
-          "$dir"/*)
-            found=1
-            break
-            ;;
-        esac
-      done
-      if [ "$found" = 1 ]; then misses=0; else misses=$((misses + 1)); fi
-      sleep 2
-    done
-  '';
 
   albion = pkgs.writeShellScriptBin "albion-online" ''
     dir="''${XDG_DATA_HOME:-$HOME/.local/share}/albion-online"
@@ -120,26 +106,31 @@ let
     offload=()
     command -v nvidia-offload >/dev/null && offload=(nvidia-offload)
 
-    # Sans gamescope (ALBION_GAMESCOPE=0) : fenêtre X11 à taille fixe, que
-    # Hyprland laisse flottante.
-    if [ "''${ALBION_GAMESCOPE:-1}" = 0 ]; then
-      exec "''${offload[@]}" ${fhs}/bin/albion-online-fhs "$dir/Albion-Online" "$@"
+    # Toujours en fenêtré, à ALBION_RES (1600x900 par défaut, en pixels
+    # physiques : XWayland a force_zero_scaling). En plein écran (que le jeu
+    # remet de lui-même), il se croit en 1920×1080 à 0,0 alors qu'Hyprland le
+    # range dans sa case : souris décalée ou ignorée.
+    # Le lanceur choisit +fullscreen / +windowed d'après le `DisplayMode` du
+    # profil graphique actif (0 plein écran, 1 fenêtré), pas d'après les
+    # préférences Unity ; et il rejette une résolution absente des modes
+    # qu'annonce XWayland (xrandr) en repassant en 1920×1080 plein écran.
+    # Le lanceur prend la taille dans les préférences Unity.
+    client="''${XDG_CONFIG_HOME:-$HOME/.config}/unity3d/Sandbox Interactive GmbH/Albion Online Client"
+    res="''${ALBION_RES:-1600x900}"
+    for profile in "$client"/Profiles/*.profile; do
+      [ -f "$profile" ] &&
+        ${pkgs.gnused}/bin/sed -E -i 's|("DisplayMode": *)[0-9]+|\11|' "$profile"
+    done
+    if [ -f "$client/prefs" ]; then
+      ${pkgs.gnused}/bin/sed -E -i \
+        -e 's|(name="Screenmanager Fullscreen mode" type="int">)[0-9]+|\13|' \
+        -e 's|(name="Screenmanager Resolution Use Native" type="int">)[0-9]+|\10|' \
+        -e "s|(name=\"Screenmanager Resolution Width\" type=\"int\">)[0-9]+|\1''${res%x*}|" \
+        -e "s|(name=\"Screenmanager Resolution Height\" type=\"int\">)[0-9]+|\1''${res#*x}|" \
+        "$client/prefs"
     fi
 
-    # gamescope imbriqué : le jeu tourne dans son propre XWayland à
-    # ALBION_RES (1920x1080 par défaut, la définition des écrans de bernanos),
-    # gamescope le met à l'échelle dans une fenêtre Wayland redimensionnable,
-    # donc rangée en tiling comme les autres. Lancé lui-même sous
-    # nvidia-offload pour composer sur le même GPU que le jeu.
-    # Mise à l'échelle (ALBION_SCALER) : `fill` (défaut) remplit la fenêtre et
-    # rogne ce qui dépasse, centré — panneau ouvert, la fenêtre rétrécit et
-    # les bords gauche/droit de l'image sont coupés au lieu de bandes noires ;
-    # `fit` montre toute l'image avec bandes noires.
-    res="''${ALBION_RES:-1920x1080}"
-    w="''${res%x*}" h="''${res#*x}"
-    exec "''${offload[@]}" ${gamescope}/bin/gamescope \
-      -w "$w" -h "$h" -W "$w" -H "$h" -S "''${ALBION_SCALER:-fill}" -- \
-      ${albionUnderGamescope} "$dir" "$@"
+    exec "''${offload[@]}" ${fhs}/bin/albion-online-fhs "$dir/Albion-Online" "$@"
   '';
 in
 {
