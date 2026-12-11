@@ -29,7 +29,10 @@
   # au dnsmasq de waydroid-net.sh, donc pas d'adresse IP ni de résolution.
   # Seuls ces deux services sont ouverts, pas toute l'interface.
   networking.firewall.interfaces.waydroid0 = {
-    allowedUDPPorts = [ 53 67 ];
+    allowedUDPPorts = [
+      53
+      67
+    ];
     allowedTCPPorts = [ 53 ];
   };
 

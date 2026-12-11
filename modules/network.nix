@@ -55,8 +55,9 @@
     '';
   };
 
-  # Blocage définitif de YouTube et Twitch sur tous les hôtes (remis le
-  # 2026-11-25). /etc/hosts n'a pas de joker : chaque sous-domaine est listé.
+  # Blocage définitif de YouTube, Twitch (remis le 2026-11-25) et
+  # elleestoulapoulette.com (depuis le 2026-12-10) sur tous les hôtes.
+  # /etc/hosts n'a pas de joker : chaque sous-domaine est listé.
   # `::` en plus de 0.0.0.0, sinon une résolution IPv6 seule passe par le DNS.
   # Chromium a aussi sa URLBlocklist (home/modules/chromium.nix), qui couvre
   # tous les sous-domaines. YouTube Music (music.youtube.com) reste permis,
@@ -92,6 +93,8 @@
         # en a besoin pour lire une chaîne (jeton + playlist HLS) dans mpv,
         # sans le site. Le site twitch.tv reste bloqué.
         "static.twitchcdn.net"
+        "elleestoulapoulette.com"
+        "www.elleestoulapoulette.com"
       ];
     in
     {

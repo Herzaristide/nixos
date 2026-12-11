@@ -113,7 +113,8 @@ in
     # Exception : WhatsApp doit pouvoir signaler messages et appels entrants.
     NotificationsAllowedForUrls = [ "https://web.whatsapp.com" ];
 
-    # Blocage définitif de YouTube et Twitch, sous-domaines compris (en plus de
+    # Blocage définitif de YouTube, Twitch et elleestoulapoulette.com,
+    # sous-domaines compris (en plus de
     # networking.hosts, modules/network.nix).
     URLBlocklist = [
       "youtube.com"
@@ -121,6 +122,7 @@ in
       "youtube-nocookie.com"
       "youtubekids.com"
       "twitch.tv"
+      "elleestoulapoulette.com"
     ];
     # YouTube Music, et l'étape de connexion Google (Gmail, Drive…).
     URLAllowlist = [

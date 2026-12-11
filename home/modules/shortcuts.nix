@@ -68,17 +68,6 @@
       desc = "Quitter Hyprland";
     }
     {
-      keys = "SUPER + Delete";
-      lua = ''hl.dsp.exec_cmd("systemctl poweroff")'';
-      desc = "Éteindre le PC";
-    }
-    {
-      keys = "SUPER + Escape";
-      lua = ''hl.dsp.exec_cmd("systemctl suspend")'';
-      desc = "Mettre le PC en veille";
-    }
-
-    {
       keys = "SUPER + left";
       lua = ''hl.dsp.focus({ direction = "left" })'';
       desc = "Focus fenêtre gauche";

@@ -342,10 +342,6 @@ in
       "--wayland-text-input-version=3"
     ];
 
-    # Le geste de workspace (3 doigts, horizontal, home/modules/hyprland/hyprland.nix)
-    # marche aussi à l'écran tactile, en glissant depuis le bord.
-    wayland.windowManager.hyprland.settings.config.gestures.workspace_swipe_touch = true;
-
     # Gestes tactiles (hyprgrass), chargés avant le reste de la config Lua
     # par home-manager (hl.plugin.load).
     wayland.windowManager.hyprland.plugins = [ hyprgrass ];
