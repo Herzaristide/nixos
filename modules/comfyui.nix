@@ -27,10 +27,32 @@
 # de la RX 7600 XT. On le lance à la main : `sudo systemctl start
 # comfyui`, puis `stop` après usage. Rien n'est ouvert sur le LAN : le service
 # écoute sur 0.0.0.0 mais le port n'est ouvert que sur tailscale0.
-{ lib, ... }:
+{ lib, pkgs, ... }:
 
 let
   port = 8188;
+
+  # Nœuds personnalisés, figés sur un commit et liés (lecture seule, depuis
+  # le store) dans custom_nodes/ à chaque démarrage. Un nom retiré d'ici
+  # laisse un lien mort, supprimé par le preStart ci-dessous.
+  customNodes = {
+    # Pixaroma (MIT) pour « Seamless Tile Pixaroma » : textures raccordables
+    # (sols…) dès la génération, sans LoRA ni poids. Le nœud remplace le
+    # codage de position RoPE du modèle par une version « torique » (chaque
+    # fréquence fait un nombre entier de tours par tuile) et fait boucler
+    # les convolutions du VAE ; il connaît FLUX 3 Klein, FLUX.2 Klein,
+    # Z-Image, Krea 2, SDXL et SD 1.5 (pas Qwen-Image). Avec FLUX 3 Klein,
+    # le résultat reste commercialisable. « Seamless Preview » montre la
+    # tuile répétée, « Seamless Material » en tire les cartes PBR. Le reste
+    # du paquet (éditeurs, vidéo…) vient avec, inerte tant qu'on ne s'en
+    # sert pas.
+    "ComfyUI-Pixaroma" = pkgs.fetchFromGitHub {
+      owner = "pixaroma";
+      repo = "ComfyUI-Pixaroma";
+      rev = "f7197f10a97f19b8c6792832985a3875343b3a08"; # 2026-12-11
+      hash = "sha256-oXE7D4e5koCCbYloNlf2KdcOs7BMN20eqe4+oYNJ8yo=";
+    };
+  };
   stateDir = "/var/lib/comfyui";
   # Hors de stateDir (0700, imposé par le module) pour que le groupe comfyui
   # puisse y lire.
@@ -114,6 +136,9 @@ in
         )
       )
     );
+
+    # Seule dépendance déclarée de Pixaroma (ffmpeg de ses nœuds vidéo).
+    extraPackages = ps: [ ps.imageio-ffmpeg ];
 
     extraArgs = [
       # Attention « sub-quadratic » de ComfyUI (PyTorch pur), PAS la SDPA :
@@ -224,9 +249,20 @@ in
       TRITON_CACHE_DIR = "${stateDir}/cache/triton";
     };
 
-    preStart = lib.mkAfter ''
-      mkdir -p ${stateDir}/tunableop ${stateDir}/cache/miopen ${stateDir}/cache/triton
-    '';
+    preStart = lib.mkAfter (
+      ''
+        mkdir -p ${stateDir}/tunableop ${stateDir}/cache/miopen ${stateDir}/cache/triton
+        # Liens vers le store dans custom_nodes/ : on retire ceux d'avant puis
+        # on relie ceux de `customNodes` (un nœud installé à la main, hors
+        # store, n'est pas touché).
+        find ${stateDir}/custom_nodes -maxdepth 1 -type l -lname '${builtins.storeDir}/*' -delete
+      ''
+      + lib.concatStrings (
+        lib.mapAttrsToList (name: src: ''
+          ln -sfn ${src} ${stateDir}/custom_nodes/${name}
+        '') customNodes
+      )
+    );
 
     serviceConfig = {
       # Le module met PrivateUsers = true : les groupes video/render, qui
