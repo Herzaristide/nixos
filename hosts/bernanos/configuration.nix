@@ -164,7 +164,14 @@
         finegrained = false;
       };
       modesetting.enable = true; # Required for Wayland
-      # package = nvidiaDriverChannel; # Uncomment and define if using custom driver channel
+      # 615 (new_feature) au lieu de 620 (production) depuis le 2026-12-10 :
+      # en 620.73.04, la reprise après une veille S3 bloque pour de bon dans
+      # nvidia-modeset (EvoCheckNotifier tourne en boucle, verrous DRM tenus,
+      # reset matériel obligatoire). Bug signalé sur GA104 + 6.18.66 + NixOS,
+      # https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1637 (595.x
+      # fonctionne ; 615.78.08 fonctionne d'après Devario #32). Revenir à
+      # production une fois le bug corrigé ; s'il persiste en 615 : `beta` (595).
+      package = config.boot.kernelPackages.nvidiaPackages.new_feature;
       forceFullCompositionPipeline = true; # Prevents screen tearing
 
       # Configuration for hybrid Intel+Nvidia laptop
